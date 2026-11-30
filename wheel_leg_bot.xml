@@ -1,0 +1,129 @@
+<mujoco model="wheel_leg_bot">
+  <!-- angle="radian" for control code; meshdir points to your assets/ folder -->
+  <compiler angle="radian" meshdir="assets" autolimits="true"/>
+
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
+
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="135" elevation="-20"/>
+  </visual>
+
+  <asset>
+    <!-- Floor visuals -->
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge"
+             rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8" width="300" height="300"/>
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2"/>
+
+    <!-- CAD meshes (exported in meters from Onshape) -->
+    <mesh name="torso_mesh"     file="Torso.stl"/>
+    <mesh name="upper_leg_mesh" file="Upper_Leg.stl"/>
+    <mesh name="lower_leg_mesh" file="Lower_Leg.stl"/>
+    <mesh name="wheel_mesh"     file="Wheel.stl"/>
+
+    <!-- Onshape-matched materials -->
+    <material name="torso_mat"     rgba="0.28 0.50 0.78 1"/>
+    <material name="upper_leg_mat" rgba="0.65 0.68 0.72 1"/>
+    <material name="lower_leg_mat" rgba="0.88 0.55 0.65 1"/>
+    <material name="wheel_mat"     rgba="0.30 0.32 0.35 1"/>
+  </asset>
+
+  <default>
+    <joint armature="0.01"/>
+    <geom condim="3" friction="0.8 0.005 0.0001"/>
+    <!-- Robot bodies use contype=2, conaffinity=1: collide with floor (1/1), no self-collision -->
+    <default class="robot_col">
+      <geom contype="2" conaffinity="1"/>
+    </default>
+    <default class="visual_only">
+      <geom contype="0" conaffinity="0" mass="0"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light pos="0 0 3" dir="0 0 -1" directional="true"/>
+    <geom name="floor" type="plane" size="0 0 0.05" material="groundplane" contype="1" conaffinity="1"/>
+
+    <!--
+      Spawn Z = 0.295 m places wheel bottoms (0.219431 + 0.075 = 0.294431 m) just above floor.
+      quat (+90 deg about Z) aligns robot eyes (CAD -Y) with world +X (Forward),
+      robot's own Left (CAD +X) with world +Y, and robot's own Right (CAD -X) with world -Y.
+    -->
+    <body name="torso" pos="0 0 0.295" quat="0.7071068 0 0 0.7071068">
+      <freejoint name="root"/>
+      <site name="imu" pos="0 0 0" size="0.01"/>
+      <geom name="torso_geom" type="mesh" mesh="torso_mesh" material="torso_mat"
+            class="robot_col" mass="3.0"/>
+
+      <!-- ==================== LEFT LEG (Robot +Y / CAD +X) ==================== -->
+      <body name="left_upper_leg" pos="0.110 0 0.010">
+        <joint name="left_hip" type="hinge" pos="0 0 0" axis="1 0 0"
+               range="-1.57 1.57" damping="0.05"/>
+        <geom name="left_upper_leg_geom" type="mesh" mesh="upper_leg_mesh"
+              pos="-0.110 0 -0.010" material="upper_leg_mat" class="robot_col" mass="0.45"/>
+
+        <body name="left_lower_leg" pos="-0.020 0.163830 -0.114715">
+          <joint name="left_knee" type="hinge" pos="0 0 0" axis="1 0 0"
+                 range="-1.57 1.57" damping="0.05"/>
+          <geom name="left_lower_leg_geom" type="mesh" mesh="lower_leg_mesh"
+                pos="-0.090 -0.163830 0.104715" material="lower_leg_mat" class="robot_col" mass="0.35"/>
+
+          <body name="left_wheel" pos="0.0225 -0.163830 -0.114716">
+            <joint name="left_wheel_joint" type="hinge" pos="0 0 0" axis="1 0 0" damping="0.01"/>
+            <!-- Visual STL -->
+            <geom name="left_wheel_visual" type="mesh" mesh="wheel_mesh"
+                  pos="-0.1125 0 0.219431" material="wheel_mat" class="visual_only"/>
+            <!-- Smooth collision & inertia cylinder (r=0.075 m, half-width=0.0125 m) -->
+            <geom name="left_wheel_col" type="cylinder" size="0.075 0.0125"
+                  quat="0.7071068 0 0.7071068 0" class="robot_col" mass="0.40"
+                  friction="1.0 0.005 0.0001" rgba="0 0 0 0"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== RIGHT LEG (Robot -Y / CAD -X) ==================== -->
+      <body name="right_upper_leg" pos="-0.110 0 0.010">
+        <joint name="right_hip" type="hinge" pos="0 0 0" axis="1 0 0"
+               range="-1.57 1.57" damping="0.05"/>
+        <geom name="right_upper_leg_geom" type="mesh" mesh="upper_leg_mesh"
+              pos="-0.110 0 -0.010" material="upper_leg_mat" class="robot_col" mass="0.45"/>
+
+        <body name="right_lower_leg" pos="0.020 0.163830 -0.114715">
+          <joint name="right_knee" type="hinge" pos="0 0 0" axis="1 0 0"
+                 range="-1.57 1.57" damping="0.05"/>
+          <geom name="right_lower_leg_geom" type="mesh" mesh="lower_leg_mesh"
+                pos="-0.090 -0.163830 0.104715" material="lower_leg_mat" class="robot_col" mass="0.35"/>
+
+          <body name="right_wheel" pos="-0.0225 -0.163830 -0.114716">
+            <joint name="right_wheel_joint" type="hinge" pos="0 0 0" axis="1 0 0" damping="0.01"/>
+            <!-- Visual STL -->
+            <geom name="right_wheel_visual" type="mesh" mesh="wheel_mesh"
+                  pos="-0.1125 0 0.219431" material="wheel_mat" class="visual_only"/>
+            <!-- Smooth collision & inertia cylinder (r=0.075 m, half-width=0.0125 m) -->
+            <geom name="right_wheel_col" type="cylinder" size="0.075 0.0125"
+                  quat="0.7071068 0 0.7071068 0" class="robot_col" mass="0.40"
+                  friction="1.0 0.005 0.0001" rgba="0 0 0 0"/>
+          </body>
+        </body>
+      </body>
+
+    </body>
+  </worldbody>
+
+  <actuator>
+    <motor name="left_hip_motor"    joint="left_hip"         ctrlrange="-20 20"/>
+    <motor name="left_knee_motor"   joint="left_knee"        ctrlrange="-20 20"/>
+    <motor name="left_wheel_motor"  joint="left_wheel_joint" ctrlrange="-10 10"/>
+    <motor name="right_hip_motor"   joint="right_hip"        ctrlrange="-20 20"/>
+    <motor name="right_knee_motor"  joint="right_knee"       ctrlrange="-20 20"/>
+    <motor name="right_wheel_motor" joint="right_wheel_joint" ctrlrange="-10 10"/>
+  </actuator>
+
+  <sensor>
+    <framequat name="torso_quat" objtype="site" objname="imu"/>
+    <gyro name="torso_gyro" site="imu"/>
+    <accelerometer name="torso_accel" site="imu"/>
+  </sensor>
+</mujoco>
